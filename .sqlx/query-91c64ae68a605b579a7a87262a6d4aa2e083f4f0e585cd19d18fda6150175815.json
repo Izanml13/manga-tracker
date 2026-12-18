@@ -1,23 +1,22 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE series\n            SET leidos = LEAST(GREATEST(leidos + $2, 0), total_capitulos)\n          WHERE id = $1\n      RETURNING leidos",
+  "query": "SELECT total_capitulos FROM series WHERE id = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "leidos",
+        "name": "total_capitulos",
         "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "series",
-            "name": "leidos"
+            "name": "total_capitulos"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Int4",
         "Int4"
       ]
     },
@@ -25,5 +24,5 @@
       false
     ]
   },
-  "hash": "4c46118cca5e8a3ccfcdfce2e1ff41f706ff00cb92ef3620a9bfe8e73511d518"
+  "hash": "91c64ae68a605b579a7a87262a6d4aa2e083f4f0e585cd19d18fda6150175815"
 }

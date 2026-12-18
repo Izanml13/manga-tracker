@@ -1,11 +1,15 @@
+use std::collections::BTreeSet;
+
 use crate::series::{
-    listar_series, AnadirSerie, BorrarSerie, CambiarLeidos, Serie,
+    listar_series, obtener_serie, AlternarCapitulo, AnadirSerie, BorrarSerie, CambiarLeidos,
+    MarcarHasta, Serie, SerieDetalle,
 };
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
 use leptos_router::{
-    components::{Route, Router, Routes},
-    StaticSegment,
+    components::{Route, Router, Routes, A},
+    hooks::use_params_map,
+    path, SsrMode,
 };
 
 /// HTML que envuelve la app. Solo se ejecuta en el servidor (SSR).
@@ -37,17 +41,37 @@ pub fn App() -> impl IntoView {
 
         <Router>
             <header class="cabecera">
-                <h1>"墨 Manga Tracker"</h1>
+                <h1><A href="/">"墨 Manga Tracker"</A></h1>
                 <p class="sub">"Leptos + Axum + Postgres · todo en Rust"</p>
             </header>
             <main>
-                <Routes fallback=|| "Página no encontrada.".into_view()>
-                    <Route path=StaticSegment("") view=HomePage/>
+                <Routes fallback=|| view! { <p class="vacio">"Página no encontrada."</p> }>
+                    <Route path=path!("/") view=HomePage/>
+                    // Async: el servidor espera a los datos antes de enviar el <head>,
+                    // así el <title> ya lleva el nombre de la serie (bueno para SEO y pestañas).
+                    <Route path=path!("/serie/:id") view=PaginaSerie ssr=SsrMode::Async/>
                 </Routes>
             </main>
         </Router>
     }
 }
+
+/// Quita el prefijo técnico que añade Leptos a los mensajes de error.
+fn mensaje(e: &ServerFnError) -> String {
+    e.to_string().replace("error running server function: ", "")
+}
+
+/// Barra de progreso reutilizable.
+#[component]
+fn Barra(#[prop(into)] porcentaje: Signal<i32>) -> impl IntoView {
+    view! {
+        <div class="barra">
+            <div class="relleno" style:width=move || format!("{}%", porcentaje.get())></div>
+        </div>
+    }
+}
+
+// ---- Lista de series -----------------------------------------------------------
 
 #[component]
 fn HomePage() -> impl IntoView {
@@ -63,13 +87,12 @@ fn HomePage() -> impl IntoView {
         |_| listar_series(),
     );
 
-    // Error de la última vez que se intentó añadir (si lo hubo).
     let error_anadir = move || {
         anadir
             .value()
             .get()
             .and_then(|r| r.err())
-            .map(|e| e.to_string().replace("error running server function: ", ""))
+            .map(|e| mensaje(&e))
     };
 
     view! {
@@ -86,7 +109,7 @@ fn HomePage() -> impl IntoView {
             <section class="lista">
                 {move || Suspend::new(async move {
                     match series.await {
-                        Err(e) => view! { <p class="error">{e.to_string()}</p> }.into_any(),
+                        Err(e) => view! { <p class="error">{mensaje(&e)}</p> }.into_any(),
                         Ok(lista) if lista.is_empty() => {
                             view! { <p class="vacio">"Aún no sigues ninguna serie."</p> }.into_any()
                         }
@@ -118,7 +141,7 @@ fn TarjetaSerie(serie: Serie, borrar: ServerAction<BorrarSerie>) -> impl IntoVie
         }
     });
 
-    let porcentaje = move || leidos.get() * 100 / total;
+    let porcentaje = Signal::derive(move || leidos.get() * 100 / total);
     let completada = move || leidos.get() >= total;
 
     let mover = move |delta: i32| {
@@ -130,16 +153,14 @@ fn TarjetaSerie(serie: Serie, borrar: ServerAction<BorrarSerie>) -> impl IntoVie
     view! {
         <article class="tarjeta" class:completada=completada>
             <div class="titulo">
-                <h2>{serie.titulo}</h2>
+                <h2><A href=format!("/serie/{id}")>{serie.titulo}</A></h2>
                 <button
                     class="borrar"
                     title="Quitar de la lista"
                     on:click=move |_| { borrar.dispatch(BorrarSerie { id }); }
                 >"✕"</button>
             </div>
-            <div class="barra">
-                <div class="relleno" style:width=move || format!("{}%", porcentaje())></div>
-            </div>
+            <Barra porcentaje/>
             <p class="progreso">
                 {leidos} " / " {total} " capítulos (" {porcentaje} "%)"
             </p>
@@ -148,5 +169,123 @@ fn TarjetaSerie(serie: Serie, borrar: ServerAction<BorrarSerie>) -> impl IntoVie
                 <button on:click=move |_| mover(1) disabled=completada>"+1 leído"</button>
             </div>
         </article>
+    }
+}
+
+// ---- Detalle de una serie ------------------------------------------------------
+
+#[component]
+fn PaginaSerie() -> impl IntoView {
+    let params = use_params_map();
+    // El id viene de la URL como texto: lo convertimos a número (o None si no lo es).
+    let id = move || params.read().get("id").and_then(|s| s.parse::<i32>().ok());
+
+    let detalle = Resource::new(id, |id| async move {
+        match id {
+            Some(id) => obtener_serie(id).await,
+            None => Err(ServerFnError::new("Id de serie no válido")),
+        }
+    });
+
+    view! {
+        <p class="volver"><A href="/">"← Volver a la lista"</A></p>
+        <Transition fallback=|| view! { <p class="cargando">"Cargando…"</p> }>
+            {move || Suspend::new(async move {
+                match detalle.await {
+                    Ok(d) => view! { <DetalleSerie detalle=d/> }.into_any(),
+                    Err(e) => view! { <p class="error">{mensaje(&e)}</p> }.into_any(),
+                }
+            })}
+        </Transition>
+    }
+}
+
+#[component]
+fn DetalleSerie(detalle: SerieDetalle) -> impl IntoView {
+    let SerieDetalle {
+        serie,
+        capitulos_leidos,
+    } = detalle;
+    let serie_id = serie.id;
+    let total = serie.total_capitulos;
+
+    // Conjunto de capítulos leídos. BTreeSet = ordenado y sin duplicados.
+    let leidos: RwSignal<BTreeSet<i32>> = RwSignal::new(capitulos_leidos.into_iter().collect());
+
+    let alternar = ServerAction::<AlternarCapitulo>::new();
+    let hasta = ServerAction::<MarcarHasta>::new();
+
+    // Si el servidor dice algo distinto de lo que pusimos de forma optimista, manda el servidor.
+    Effect::new(move |_| {
+        if let Some(Ok(leido)) = alternar.value().get() {
+            if let Some(AlternarCapitulo { numero, .. }) = alternar.input().get_untracked() {
+                leidos.update(|set| {
+                    if leido {
+                        set.insert(numero);
+                    } else {
+                        set.remove(&numero);
+                    }
+                });
+            }
+        }
+    });
+
+    let error = move || {
+        alternar
+            .value()
+            .get()
+            .and_then(|r| r.err())
+            .or_else(|| hasta.value().get().and_then(|r| r.err()))
+            .map(|e| mensaje(&e))
+    };
+
+    let cuantos = move || leidos.with(|s| s.len() as i32);
+    let porcentaje = Signal::derive(move || cuantos() * 100 / total);
+    let siguiente = move || (1..=total).find(|n| !leidos.with(|s| s.contains(n)));
+
+    let pulsar = move |numero: i32, shift: bool| {
+        if shift {
+            // Shift+clic: marcar del 1 hasta este.
+            leidos.update(|set| set.extend(1..=numero));
+            hasta.dispatch(MarcarHasta { serie_id, numero });
+        } else {
+            leidos.update(|set| {
+                if !set.remove(&numero) {
+                    set.insert(numero);
+                }
+            });
+            alternar.dispatch(AlternarCapitulo { serie_id, numero });
+        }
+    };
+
+    view! {
+        <Title text=format!("{} · Manga Tracker", serie.titulo)/>
+        <section class="detalle">
+            <h2>{serie.titulo}</h2>
+            <Barra porcentaje/>
+            <p class="progreso">
+                {cuantos} " / " {total} " capítulos (" {porcentaje} "%) · "
+                {move || match siguiente() {
+                    Some(n) => format!("siguiente: cap. {n}"),
+                    None => "¡completada!".to_string(),
+                }}
+            </p>
+            <p class="ayuda">"Clic: marcar / desmarcar · Shift + clic: marcar todos hasta ese"</p>
+            <p class="error">{error}</p>
+
+            <div class="capitulos">
+                {(1..=total).map(|n| {
+                    let leido = move || leidos.with(|s| s.contains(&n));
+                    view! {
+                        <button
+                            class="cap"
+                            class:leido=leido
+                            class:siguiente=move || siguiente() == Some(n)
+                            on:click=move |ev| pulsar(n, ev.shift_key())
+                        >{n}</button>
+                    }
+                }).collect_view()}
+            </div>
+        </section>
     }
 }

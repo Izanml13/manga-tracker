@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM capitulos_leidos\n              WHERE serie_id = $1\n                AND numero = (SELECT max(numero) FROM capitulos_leidos WHERE serie_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a939e2492fbd7014c5e6d5907259ca3306c370a4559655fe8c69b8ec0d46cb0b"
+}

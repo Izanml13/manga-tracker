@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, titulo, total_capitulos, leidos FROM series ORDER BY creado_en, id",
+  "query": "SELECT s.id, s.titulo, s.total_capitulos,\n                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS \"leidos!\"\n             FROM series s\n            ORDER BY s.creado_en, s.id",
   "describe": {
     "columns": [
       {
@@ -38,14 +38,9 @@
       },
       {
         "ordinal": 3,
-        "name": "leidos",
+        "name": "leidos!",
         "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "series",
-            "name": "leidos"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -55,8 +50,8 @@
       false,
       false,
       false,
-      false
+      null
     ]
   },
-  "hash": "31d27438378ca0bf0c64001dfdac3a6d5500ff84270aed969b4666d88401fc2e"
+  "hash": "d887ad756c96753a6c189812b575c145748315e575fd47371d6fac54126ccdc6"
 }

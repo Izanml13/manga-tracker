@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO capitulos_leidos (serie_id, numero)\n             SELECT s.id, n\n               FROM series s, generate_series(1, s.total_capitulos) AS n\n              WHERE s.id = $1\n                AND n NOT IN (SELECT numero FROM capitulos_leidos WHERE serie_id = $1)\n              ORDER BY n\n              LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8eba8a7048771cad9c8c30355fc71120bcb4f827ede35b354e8acc9b48fa9651"
+}

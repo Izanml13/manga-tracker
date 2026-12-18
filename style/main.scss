@@ -123,3 +123,44 @@ body {
   font-size: 1rem;
   &:hover { color: $acento; }
 }
+
+a { color: inherit; text-decoration: none; }
+.tarjeta h2 a:hover { color: $acento; }
+
+.volver {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+  a { color: $suave; &:hover { color: $texto; } }
+}
+
+.detalle {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 3rem;
+  h2 { margin: 0 0 1rem; font-size: 1.6rem; }
+  .error { text-align: left; padding: 0; margin: 0; }
+}
+
+.ayuda { color: $suave; font-size: .8rem; margin: 0 0 .5rem; }
+
+.capitulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  gap: .35rem;
+  margin-top: .75rem;
+}
+
+.cap {
+  padding: .45rem 0;
+  border: 1px solid $borde;
+  border-radius: 6px;
+  background: $tarjeta;
+  color: $suave;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  &:hover { border-color: $acento; color: $texto; }
+  &.leido { background: rgba($acento, .25); border-color: rgba($acento, .6); color: $texto; }
+  &.siguiente { outline: 2px solid $ok; outline-offset: 1px; }
+}

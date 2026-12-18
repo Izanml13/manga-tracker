@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM capitulos_leidos WHERE serie_id = $1 AND numero = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e9ee14667e6c8512eed0fc961e7615da02e814b5883a6cc25bdc0cd67d995af"
+}

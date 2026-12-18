@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO capitulos_leidos (serie_id, numero)\n         SELECT $1, n FROM generate_series(1, $2::int) AS n\n         ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "87322b61471e0adabe522f977b2d5700884a62498f7b3a506c349620fa833699"
+}

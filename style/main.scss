@@ -1,0 +1,73 @@
+$fondo: #0d1117;
+$tarjeta: #161b22;
+$borde: #30363d;
+$texto: #e6edf3;
+$suave: #8b949e;
+$acento: #e05d44;
+$ok: #3fb950;
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: $fondo;
+  color: $texto;
+}
+
+.cabecera {
+  padding: 2rem 1.5rem 1rem;
+  text-align: center;
+  h1 { margin: 0; font-size: 2rem; }
+  .sub { margin: .25rem 0 0; color: $suave; }
+}
+
+.lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.tarjeta {
+  background: $tarjeta;
+  border: 1px solid $borde;
+  border-radius: 12px;
+  padding: 1.25rem;
+  h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+
+  &.completada { border-color: $ok; .relleno { background: $ok; } }
+}
+
+.barra {
+  height: 8px;
+  background: $borde;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.relleno {
+  height: 100%;
+  background: $acento;
+  transition: width .2s ease;
+}
+
+.progreso { color: $suave; font-size: .9rem; margin: .6rem 0; }
+
+.botones {
+  display: flex;
+  gap: .5rem;
+  button {
+    flex: 1;
+    padding: .5rem;
+    border: 1px solid $borde;
+    border-radius: 8px;
+    background: $fondo;
+    color: $texto;
+    cursor: pointer;
+    &:hover:not(:disabled) { border-color: $acento; }
+    &:disabled { opacity: .4; cursor: default; }
+  }
+}

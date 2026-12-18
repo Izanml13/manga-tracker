@@ -164,3 +164,63 @@ a { color: inherit; text-decoration: none; }
   &.leido { background: rgba($acento, .25); border-color: rgba($acento, .6); color: $texto; }
   &.siguiente { outline: 2px solid $ok; outline-offset: 1px; }
 }
+
+.buscador { margin-top: .5rem; }
+
+.manual {
+  max-width: 960px;
+  margin: .75rem auto 0;
+  padding: 0 1.5rem;
+  summary { color: $suave; cursor: pointer; margin-bottom: .5rem; }
+  .formulario { padding: 0; }
+}
+
+.resultados {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: .75rem;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 1.5rem 1rem;
+  border-bottom: 1px solid $borde;
+}
+
+.resultado {
+  display: flex;
+  flex-direction: column;
+  background: $tarjeta;
+  border: 1px solid $borde;
+  border-radius: 10px;
+  overflow: hidden;
+  img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; background: $borde; }
+  p {
+    margin: .5rem .6rem;
+    font-size: .85rem;
+    flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  button {
+    margin: 0 .6rem .6rem;
+    padding: .4rem;
+    border: none;
+    border-radius: 6px;
+    background: $acento;
+    color: white;
+    cursor: pointer;
+    &:disabled { background: $borde; color: $suave; cursor: default; }
+  }
+}
+
+.portada {
+  display: block;
+  width: calc(100% + 2.5rem);
+  margin: -1.25rem -1.25rem 1rem;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 12px 12px 0 0;
+  background: $borde;
+}

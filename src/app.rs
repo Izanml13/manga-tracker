@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use crate::series::{
-    listar_series, obtener_serie, AlternarCapitulo, AnadirSerie, BorrarSerie, CambiarLeidos,
-    MarcarHasta, Serie, SerieDetalle,
+    listar_series, obtener_serie, AlternarCapitulo, AnadirDesdeSuwayomi, AnadirSerie, BorrarSerie,
+    BuscarSuwayomi, CambiarLeidos, MarcarHasta, ResultadoBusqueda, Serie, SerieDetalle,
 };
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
@@ -79,11 +79,18 @@ fn HomePage() -> impl IntoView {
     // su estado (pendiente, último resultado...).
     let anadir = ServerAction::<AnadirSerie>::new();
     let borrar = ServerAction::<BorrarSerie>::new();
+    let desde_suwayomi = ServerAction::<AnadirDesdeSuwayomi>::new();
 
     // Recurso: se carga en el servidor durante el SSR y se vuelve a pedir
     // cada vez que termina una de esas acciones (`version()` cambia).
     let series = Resource::new(
-        move || (anadir.version().get(), borrar.version().get()),
+        move || {
+            (
+                anadir.version().get(),
+                borrar.version().get(),
+                desde_suwayomi.version().get(),
+            )
+        },
         |_| listar_series(),
     );
 
@@ -96,13 +103,18 @@ fn HomePage() -> impl IntoView {
     };
 
     view! {
-        // ActionForm: un <form> normal que llama a la server function.
-        // Funciona incluso sin JavaScript (hace POST clásico).
-        <ActionForm action=anadir attr:class="formulario">
-            <input type="text" name="titulo" placeholder="Título de la serie" required/>
-            <input type="number" name="total_capitulos" placeholder="Capítulos" min="1" required/>
-            <button type="submit" disabled=move || anadir.pending().get()>"Añadir"</button>
-        </ActionForm>
+        <Buscador desde_suwayomi/>
+
+        <details class="manual">
+            <summary>"Añadir a mano"</summary>
+            // ActionForm: un <form> normal que llama a la server function.
+            // Funciona incluso sin JavaScript (hace POST clásico).
+            <ActionForm action=anadir attr:class="formulario">
+                <input type="text" name="titulo" placeholder="Título de la serie" required/>
+                <input type="number" name="total_capitulos" placeholder="Capítulos" min="1" required/>
+                <button type="submit" disabled=move || anadir.pending().get()>"Añadir"</button>
+            </ActionForm>
+        </details>
         <p class="error">{error_anadir}</p>
 
         <Transition fallback=|| view! { <p class="cargando">"Cargando…"</p> }>
@@ -122,6 +134,85 @@ fn HomePage() -> impl IntoView {
                 })}
             </section>
         </Transition>
+    }
+}
+
+/// Búsqueda en Suwayomi con resultados y botón para añadir.
+#[component]
+fn Buscador(desde_suwayomi: ServerAction<AnadirDesdeSuwayomi>) -> impl IntoView {
+    let buscar = ServerAction::<BuscarSuwayomi>::new();
+    // Ids añadidos en esta sesión, para marcar el resultado sin repetir la búsqueda.
+    let anadidos = RwSignal::new(Vec::<i32>::new());
+
+    Effect::new(move |_| {
+        if let (Some(Ok(())), Some(entrada)) = (
+            desde_suwayomi.value().get(),
+            desde_suwayomi.input().get_untracked(),
+        ) {
+            anadidos.update(|v| v.push(entrada.suwayomi_id));
+        }
+    });
+
+    let error = move || {
+        buscar
+            .value()
+            .get()
+            .and_then(|r| r.err())
+            .or_else(|| desde_suwayomi.value().get().and_then(|r| r.err()))
+            .map(|e| mensaje(&e))
+    };
+
+    let resultados = move || {
+        buscar
+            .value()
+            .get()
+            .and_then(|r| r.ok())
+            .unwrap_or_default()
+    };
+
+    view! {
+        <ActionForm action=buscar attr:class="formulario buscador">
+            <input type="search" name="texto" placeholder="Buscar en Suwayomi (MangaDex)…" required minlength="2"/>
+            <button type="submit" disabled=move || buscar.pending().get()>
+                {move || if buscar.pending().get() { "Buscando…" } else { "Buscar" }}
+            </button>
+        </ActionForm>
+        <p class="error">{error}</p>
+
+        <Show when=move || !resultados().is_empty()>
+            <section class="resultados">
+                <For
+                    each=resultados
+                    key=|r| r.suwayomi_id
+                    children=move |r: ResultadoBusqueda| {
+                        let id = r.suwayomi_id;
+                        let titulo = r.titulo.clone();
+                        let ya = move || r.en_lista || anadidos.with(|v| v.contains(&id));
+                        let cargando = move || {
+                            desde_suwayomi.pending().get()
+                                && desde_suwayomi.input().with(|i| i.as_ref().map(|i| i.suwayomi_id) == Some(id))
+                        };
+                        view! {
+                            <article class="resultado">
+                                <img src=format!("/portada/{id}") alt="" loading="lazy"/>
+                                <p title=r.titulo.clone()>{r.titulo.clone()}</p>
+                                <button
+                                    disabled=move || ya() || cargando()
+                                    on:click=move |_| {
+                                        desde_suwayomi.dispatch(AnadirDesdeSuwayomi {
+                                            suwayomi_id: id,
+                                            titulo: titulo.clone(),
+                                        });
+                                    }
+                                >
+                                    {move || if ya() { "En tu lista" } else if cargando() { "Añadiendo…" } else { "+ Añadir" }}
+                                </button>
+                            </article>
+                        }
+                    }
+                />
+            </section>
+        </Show>
     }
 }
 
@@ -152,6 +243,11 @@ fn TarjetaSerie(serie: Serie, borrar: ServerAction<BorrarSerie>) -> impl IntoVie
 
     view! {
         <article class="tarjeta" class:completada=completada>
+            {serie.suwayomi_id.map(|sid| view! {
+                <A href=format!("/serie/{id}")>
+                    <img class="portada" src=format!("/portada/{sid}") alt="" loading="lazy"/>
+                </A>
+            })}
             <div class="titulo">
                 <h2><A href=format!("/serie/{id}")>{serie.titulo}</A></h2>
                 <button

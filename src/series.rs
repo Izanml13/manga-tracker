@@ -16,6 +16,8 @@ pub struct Serie {
     pub titulo: String,
     pub total_capitulos: i32,
     pub leidos: i32,
+    /// Id del manga en Suwayomi, si se añadió desde ahí (sirve para la portada).
+    pub suwayomi_id: Option<i32>,
 }
 
 /// Serie con el detalle de qué capítulos concretos están leídos.
@@ -40,7 +42,7 @@ pub async fn listar_series() -> Result<Vec<Serie>, ServerFnError> {
     let series = sqlx::query_as!(
         Serie,
         r#"SELECT s.id, s.titulo, s.total_capitulos,
-                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS "leidos!"
+                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS "leidos!", s.suwayomi_id
              FROM series s
             ORDER BY s.creado_en, s.id"#
     )
@@ -56,7 +58,7 @@ pub async fn obtener_serie(id: i32) -> Result<SerieDetalle, ServerFnError> {
     let serie = sqlx::query_as!(
         Serie,
         r#"SELECT s.id, s.titulo, s.total_capitulos,
-                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS "leidos!"
+                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS "leidos!", s.suwayomi_id
              FROM series s
             WHERE s.id = $1"#,
         id
@@ -76,6 +78,83 @@ pub async fn obtener_serie(id: i32) -> Result<SerieDetalle, ServerFnError> {
         serie,
         capitulos_leidos,
     })
+}
+
+/// Un resultado de búsqueda en Suwayomi.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ResultadoBusqueda {
+    pub suwayomi_id: i32,
+    pub titulo: String,
+    /// Si ya está en tu lista (para no ofrecer añadirla otra vez).
+    pub en_lista: bool,
+}
+
+#[cfg(feature = "ssr")]
+fn suwayomi() -> Result<crate::suwayomi::Suwayomi, ServerFnError> {
+    use_context::<crate::suwayomi::Suwayomi>()
+        .ok_or_else(|| ServerFnError::new("No hay cliente de Suwayomi en el contexto"))
+}
+
+#[server(endpoint = "buscar_suwayomi")]
+pub async fn buscar_suwayomi(texto: String) -> Result<Vec<ResultadoBusqueda>, ServerFnError> {
+    let texto = texto.trim();
+    if texto.len() < 2 {
+        return Ok(vec![]);
+    }
+
+    let encontrados = suwayomi()?
+        .buscar(texto)
+        .await
+        .map_err(ServerFnError::new)?;
+
+    // Una sola consulta para saber cuáles ya están en la lista.
+    let ids: Vec<i32> = encontrados.iter().map(|m| m.id).collect();
+    let ya_en_lista = sqlx::query_scalar!(
+        r#"SELECT suwayomi_id AS "id!" FROM series WHERE suwayomi_id = ANY($1)"#,
+        &ids
+    )
+    .fetch_all(&pool()?)
+    .await?;
+
+    Ok(encontrados
+        .into_iter()
+        .take(12)
+        .map(|m| ResultadoBusqueda {
+            en_lista: ya_en_lista.contains(&m.id),
+            suwayomi_id: m.id,
+            titulo: m.title,
+        })
+        .collect())
+}
+
+/// Añade una serie de Suwayomi con su número real de capítulos.
+#[server(endpoint = "anadir_desde_suwayomi")]
+pub async fn anadir_desde_suwayomi(suwayomi_id: i32, titulo: String) -> Result<(), ServerFnError> {
+    let total = suwayomi()?
+        .total_capitulos(suwayomi_id)
+        .await
+        .map_err(ServerFnError::new)?;
+    if total < 1 {
+        return Err(ServerFnError::new(format!(
+            "«{titulo}» no tiene capítulos en esta fuente"
+        )));
+    }
+
+    sqlx::query!(
+        "INSERT INTO series (titulo, total_capitulos, suwayomi_id) VALUES ($1, $2, $3)",
+        titulo,
+        total,
+        suwayomi_id
+    )
+    .execute(&pool()?)
+    .await
+    .map_err(|e| match e {
+        sqlx::Error::Database(db) if db.is_unique_violation() => {
+            ServerFnError::new(format!("«{titulo}» ya está en tu lista"))
+        }
+        otro => otro.into(),
+    })?;
+    Ok(())
 }
 
 #[server(endpoint = "anadir_serie")]

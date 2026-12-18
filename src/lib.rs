@@ -1,5 +1,7 @@
 pub mod app;
 pub mod series;
+#[cfg(feature = "ssr")]
+pub mod suwayomi;
 
 #[cfg(feature = "hydrate")]
 #[wasm_bindgen::prelude::wasm_bindgen]

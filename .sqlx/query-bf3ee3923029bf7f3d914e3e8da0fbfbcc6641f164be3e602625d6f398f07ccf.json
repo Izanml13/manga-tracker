@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT suwayomi_id AS \"id!\" FROM series WHERE suwayomi_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "suwayomi_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "bf3ee3923029bf7f3d914e3e8da0fbfbcc6641f164be3e602625d6f398f07ccf"
+}

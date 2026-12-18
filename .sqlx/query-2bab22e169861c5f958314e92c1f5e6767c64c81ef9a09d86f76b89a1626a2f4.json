@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT s.id, s.titulo, s.total_capitulos,\n                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS \"leidos!\"\n             FROM series s\n            WHERE s.id = $1",
+  "query": "SELECT s.id, s.titulo, s.total_capitulos,\n                  (SELECT count(*) FROM capitulos_leidos c WHERE c.serie_id = s.id)::int AS \"leidos!\", s.suwayomi_id\n             FROM series s\n            ORDER BY s.creado_en, s.id",
   "describe": {
     "columns": [
       {
@@ -41,19 +41,29 @@
         "name": "leidos!",
         "type_info": "Int4",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "suwayomi_id",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "suwayomi_id"
+          }
+        }
       }
     ],
     "parameters": {
-      "Left": [
-        "Int4"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
       false,
       false,
-      null
+      null,
+      true
     ]
   },
-  "hash": "74af201fca49825e5226cc226ff44b8637318c0ae550da20c6d3fc033e4b7061"
+  "hash": "2bab22e169861c5f958314e92c1f5e6767c64c81ef9a09d86f76b89a1626a2f4"
 }

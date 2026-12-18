@@ -1,91 +1,76 @@
-<picture>
-    <source srcset="https://raw.githubusercontent.com/leptos-rs/leptos/main/docs/logos/Leptos_logo_Solid_White.svg" media="(prefers-color-scheme: dark)">
-    <img src="https://raw.githubusercontent.com/leptos-rs/leptos/main/docs/logos/Leptos_logo_RGB.svg" alt="Leptos Logo">
-</picture>
+# 墨 Manga Tracker
 
-# Leptos Axum Starter Template
+Tracker de manga **full stack escrito entero en Rust**: servidor, frontend y acceso a base de datos.
+Busca series en [Suwayomi](https://github.com/Suwayomi/Suwayomi-Server), las añade con su número real
+de capítulos y te deja marcar cuáles has leído.
 
-This is a template for use with the [Leptos](https://github.com/leptos-rs/leptos) web framework and the [cargo-leptos](https://github.com/akesson/cargo-leptos) tool using [Axum](https://github.com/tokio-rs/axum).
+![CI](https://github.com/Izanml13/manga-tracker/actions/workflows/ci.yml/badge.svg)
 
-## Creating your template repo
+## Stack
 
-If you don't have `cargo-leptos` installed you can install it with
+| Capa | Tecnología |
+|---|---|
+| Frontend | [Leptos](https://leptos.dev) 0.8: SSR + hidratación en WebAssembly, reactividad con señales |
+| Servidor | [Axum](https://github.com/tokio-rs/axum) 0.8 sobre Tokio |
+| Base de datos | PostgreSQL 17 con [SQLx](https://github.com/launchbadge/sqlx) (SQL comprobado al compilar) |
+| Integración | API GraphQL de Suwayomi con `reqwest` + `serde` |
+| Despliegue | Imagen Docker distroless con un único binario |
+
+## Funcionalidades
+
+- Buscar series en Suwayomi (MangaDex) y añadirlas con portada y total de capítulos.
+- Lista con progreso, botones +1 / −1 y actualizaciones optimistas.
+- Página de detalle por serie (`/serie/:id`) con rejilla de capítulos:
+  clic para marcar o desmarcar, **Shift + clic** para marcar todos hasta ese.
+- Funciona sin JavaScript para lo básico (los formularios son `<form>` reales).
+
+## Cómo funciona
+
+```
+src/
+├── main.rs      Servidor Axum: pool de Postgres, migraciones, rutas, proxy de portadas
+├── app.rs       Componentes Leptos (se compilan para servidor y para navegador)
+├── series.rs    Modelos y server functions (#[server]): la "API" sin escribir una API
+└── suwayomi.rs  Cliente GraphQL de Suwayomi (solo servidor)
+migrations/      Esquema SQL; se incrustan en el binario y se aplican al arrancar
+.sqlx/           Metadatos de las consultas para compilar sin base de datos (CI, Docker)
+```
+
+Las **server functions** (`#[server] async fn ...`) se compilan dos veces: en el servidor ejecutan
+la consulta real; en el navegador se convierten en un `fetch` a `/api/<nombre>`. El frontend las llama
+como funciones normales con los mismos tipos, sin capa REST ni tipos duplicados.
+
+## Desarrollo
+
+Requisitos: Rust estable, el target `wasm32-unknown-unknown`, `cargo-leptos`, `sqlx-cli` y Docker
+(OrbStack). Suwayomi corriendo en `localhost:4567` para el buscador.
 
 ```bash
-cargo install cargo-leptos --locked
+cp .env.example .env
+docker compose up -d db     # solo Postgres
+cargo leptos watch          # http://localhost:3000 con recarga en caliente
 ```
 
-Then run
-```bash
-cargo leptos new --git https://github.com/leptos-rs/start-axum
-```
-
-to generate a new project template.
+Si cambias alguna consulta SQL, regenera los metadatos offline antes de hacer commit:
 
 ```bash
-cd manga-tracker
+cargo sqlx prepare -- --features ssr
 ```
 
-to go to your newly created project.
-Feel free to explore the project structure, but the best place to start with your application code is in `src/app.rs`.
-Additionally, Cargo.toml may need updating as new versions of the dependencies are released, especially if things are not working after a `cargo update`.
-
-## Running your project
+## Producción
 
 ```bash
-cargo leptos watch
+docker compose up -d --build    # Postgres + app en http://localhost:8080
 ```
 
-## Installing Additional Tools
+## Números (MacBook Air M5, OrbStack)
 
-By default, `cargo-leptos` uses `nightly` Rust, `cargo-generate`, and `sass`. If you run into any trouble, you may need to install one or more of these tools.
-
-1. `rustup toolchain install nightly --allow-downgrade` - make sure you have Rust nightly
-2. `rustup target add wasm32-unknown-unknown` - add the ability to compile Rust to WebAssembly
-3. `cargo install cargo-generate` - install `cargo-generate` binary (should be installed automatically in future)
-4. `npm install -g sass` - install `dart-sass` (should be optional in future
-5. Run `npm install` in end2end subdirectory before test
-
-## Compiling for Release
-```bash
-cargo leptos build --release
-```
-
-Will generate your server binary in target/release and your site package in target/site
-
-## Testing Your Project
-```bash
-cargo leptos end-to-end
-```
-
-```bash
-cargo leptos end-to-end --release
-```
-
-Cargo-leptos uses Playwright as the end-to-end test tool.
-Tests are located in end2end/tests directory.
-
-## Executing a Server on a Remote Machine Without the Toolchain
-After running a `cargo leptos build --release` the minimum files needed are:
-
-1. The server binary located in `target/server/release`
-2. The `site` directory and all files within located in `target/site`
-
-Copy these files to your remote server. The directory structure should be:
-```text
-manga-tracker
-site/
-```
-Set the following environment variables (updating for your project as needed):
-```sh
-export LEPTOS_OUTPUT_NAME="manga-tracker"
-export LEPTOS_SITE_ROOT="site"
-export LEPTOS_SITE_PKG_DIR="pkg"
-export LEPTOS_SITE_ADDR="127.0.0.1:3000"
-export LEPTOS_RELOAD_PORT="3001"
-```
-Finally, run the server binary.
-
-## Licensing
-
-This template itself is released under the Unlicense. You should replace the LICENSE for your own application with an appropriate license if you plan to release it publicly.
+| Métrica | Valor |
+|---|---|
+| Imagen Docker | 79,5 MB (distroless) |
+| Binario del servidor | 17,5 MB |
+| WASM del frontend | 305 KB con gzip |
+| RAM en reposo | ~5 MB |
+| RAM tras 5.000 peticiones | ~15 MB |
+| Arranque hasta primera respuesta | ~36 ms |
+| Rendimiento (`ab -n 5000 -c 50`, SSR + consulta a Postgres) | ~5.400 req/s, p99 14 ms |

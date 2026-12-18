@@ -1,3 +1,5 @@
+# Desarrollo:  docker compose up -d db        (solo Postgres; la app con `cargo leptos watch`)
+# Producción:  docker compose up -d --build   (Postgres + la app en http://localhost:8080)
 services:
   db:
     image: postgres:17-alpine
@@ -14,6 +16,22 @@ services:
       test: ["CMD-SHELL", "pg_isready -U manga -d manga_tracker"]
       interval: 2s
       retries: 15
+
+  app:
+    build: .
+    image: manga-tracker
+    container_name: manga-tracker-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://manga:manga@db:5432/manga_tracker
+      # Suwayomi corre en su propio contenedor; desde dentro de Docker se llega por el host.
+      SUWAYOMI_URL: http://host.docker.internal:4567
+      SUWAYOMI_SOURCE: "2499283573021220255"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
 
 volumes:
   pgdata:

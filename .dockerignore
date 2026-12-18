@@ -1,0 +1,5 @@
+target/
+.git/
+.env
+end2end/node_modules/
+end2end/playwright-report/
